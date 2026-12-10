@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace RandevuKayitSistemi.Models
 
@@ -8,12 +8,12 @@ namespace RandevuKayitSistemi.Models
         [Key]
         public int Id { get; set; }
 
-        [Required(ErrorMessage = "Ad soyad zorunludur. ")]
+        [Required(ErrorMessage = "Ad soyad zorunludur")]
         [StringLength(100, ErrorMessage = "Ad soyad en fazla 100 karakter olabilir")]
         [Display(Name = "Ad Soyad")]
         public string FullName { get; set; } = string.Empty;
 
-        [Required(ErrorMessage = "Kullanıcı adı zorunludur. ")]
+        [Required(ErrorMessage = "Kullanıcı adı zorunludur")]
         [StringLength(50, ErrorMessage = "Kullanıcı adı en fazla 50 karakter olabilir")]
         [Display(Name = "Kullanıcı Adı")]
         public string UserName { get; set; } = String.Empty;

@@ -1,4 +1,4 @@
-﻿
+
 using System.ComponentModel.DataAnnotations;
 
 namespace RandevuKayitSistemi.Models
@@ -7,7 +7,7 @@ namespace RandevuKayitSistemi.Models
     {
         [Key]
         public int Id { get; set; }
-        [Required(ErrorMessage = "Hastane Adı Zorunludur")]
+        [Required(ErrorMessage = "Hastane adı zorunludur")]
         [StringLength(150, ErrorMessage ="Hastane adı en fazla 150 karakter olabilir")]
         [Display(Name= "Hastane Adı")]
         public string HospitalName { get; set; } = string.Empty;
