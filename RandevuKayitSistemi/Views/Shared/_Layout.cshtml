@@ -1,47 +1,113 @@
-﻿<!DOCTYPE html>
-<html lang="en">
+<!DOCTYPE html>
+<html lang="tr">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - RandevuKayitSistemi</title>
+    <title>@ViewData["Title"] - Randevu Kayıt Sistemi</title>
     <script type="importmap"></script>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/RandevuKayitSistemi.styles.css" asp-append-version="true" />
 </head>
-<body>
+@{
+    // Sayfa bazlı görünüm ayarları: ana sayfa tam genişlik, giriş/kayıt koyu zemin
+    var bodyClass = ViewData["BodyClass"] as string ?? string.Empty;
+    var fullBleed = ViewData["FullBleed"] as bool? == true;
+}
+<body class="@bodyClass">
+    @{
+        var isAuth = User.Identity?.IsAuthenticated == true;
+        var controller = ViewContext.RouteData.Values["controller"]?.ToString();
+        var action = ViewContext.RouteData.Values["action"]?.ToString();
+        string NavCss(string c, string? a = null) =>
+            string.Equals(controller, c, StringComparison.OrdinalIgnoreCase) &&
+            (a == null || string.Equals(action, a, StringComparison.OrdinalIgnoreCase))
+                ? "nav-link active" : "nav-link";
+        string? roleLabel = User.IsInRole(Roles.Yonetici) ? "Yönetici"
+            : User.IsInRole(Roles.Doktor) ? "Doktor"
+            : User.IsInRole(Roles.Hasta) ? "Hasta" : null;
+    }
+
+    <a class="visually-hidden-focusable skip-link" href="#main">İçeriğe geç</a>
+
     <header>
-        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
-            <div class="container-fluid">
-                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">RandevuKayitSistemi</a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
-                        aria-expanded="false" aria-label="Toggle navigation">
+        <nav class="navbar navbar-expand-lg navbar-dark app-navbar @(fullBleed ? "" : "mb-4")">
+            <div class="container">
+                <a class="navbar-brand fw-semibold" asp-controller="Home" asp-action="Index"><span class="brand-mark">@Icon.Get("pulse")</span> Randevu Kayıt Sistemi</a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
+                        aria-controls="mainNav" aria-expanded="false" aria-label="Menüyü aç/kapat">
                     <span class="navbar-toggler-icon"></span>
                 </button>
-                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
-                    <ul class="navbar-nav flex-grow-1">
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
-                        </li>
+                <div class="collapse navbar-collapse" id="mainNav">
+                    <ul class="navbar-nav me-auto">
+                        @if (!isAuth)
+                        {
+                            <li class="nav-item"><a class="@NavCss("Home", "Index")" asp-controller="Home" asp-action="Index">@Icon.Get("home") Ana Sayfa</a></li>
+                        }
+                        else if (User.IsInRole(Roles.Hasta))
+                        {
+                            <li class="nav-item"><a class="@NavCss("Patient", "Dashboard")" asp-controller="Patient" asp-action="Dashboard">@Icon.Get("home") Hasta Paneli</a></li>
+                            <li class="nav-item"><a class="@NavCss("Patient", "CreateAppointment")" asp-controller="Patient" asp-action="CreateAppointment">@Icon.Get("plus") Randevu Al</a></li>
+                            <li class="nav-item"><a class="@NavCss("Patient", "MyAppointments")" asp-controller="Patient" asp-action="MyAppointments">@Icon.Get("list") Randevularım</a></li>
+                        }
+                        else if (User.IsInRole(Roles.Doktor))
+                        {
+                            <li class="nav-item"><a class="@NavCss("Doctor")" asp-controller="Doctor" asp-action="Schedule" asp-route-view="daily">@Icon.Get("calendar") Randevu Programım</a></li>
+                        }
+                        else if (User.IsInRole(Roles.Yonetici))
+                        {
+                            <li class="nav-item"><a class="@NavCss("Admin", "Clinics")" asp-controller="Admin" asp-action="Clinics">@Icon.Get("clinic") Poliklinikler</a></li>
+                            <li class="nav-item"><a class="@NavCss("Admin", "Doctors")" asp-controller="Admin" asp-action="Doctors">@Icon.Get("users") Doktorlar</a></li>
+                            <li class="nav-item"><a class="@NavCss("Admin", "Schedules")" asp-controller="Admin" asp-action="Schedules">@Icon.Get("clock") Çalışma Saatleri</a></li>
+                            <li class="nav-item"><a class="@NavCss("Admin", "Patients")" asp-controller="Admin" asp-action="Patients">@Icon.Get("user") Hastalar</a></li>
+                        }
                     </ul>
+
+                    <div class="d-flex flex-column flex-lg-row align-items-lg-center gap-2">
+                        @if (isAuth)
+                        {
+                            <span class="user-chip">
+                                <span class="avatar sm">@DisplayHelper.Initials(User.Identity!.Name)</span>
+                                <span><strong>@User.Identity!.Name</strong><small>@roleLabel</small></span>
+                            </span>
+                            <form asp-controller="Auth" asp-action="Logout" method="post" class="m-0">
+                                <button type="submit" class="btn btn-sm btn-outline-light">@Icon.Get("logout") Çıkış</button>
+                            </form>
+                        }
+                        else
+                        {
+                            <a class="btn btn-sm btn-ghost-light" asp-controller="Auth" asp-action="Login">Giriş Yap</a>
+                            <a class="btn btn-sm btn-pill-light" asp-controller="Auth" asp-action="Register">Kayıt Ol <span class="arrow-dot">@Icon.Get("arrow-up-right")</span></a>
+                        }
+                    </div>
                 </div>
             </div>
         </nav>
     </header>
-    <div class="container">
-        <main role="main" class="pb-3">
+
+    @if (fullBleed)
+    {
+        <main role="main" id="main" class="pb-4">
+            <div class="container"><partial name="_Alerts" /></div>
             @RenderBody()
         </main>
-    </div>
-
-    <footer class="border-top footer text-muted">
+    }
+    else
+    {
         <div class="container">
-            &copy; 2026 - RandevuKayitSistemi - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+            <main role="main" id="main" class="pb-4">
+                <partial name="_Alerts" />
+                @RenderBody()
+            </main>
+        </div>
+    }
+
+    <footer class="footer">
+        <div class="container small">
+            &copy; 2026 Randevu Kayıt Sistemi · Sivas Cumhuriyet Üniversitesi · İnternet Programlama Projesi
         </div>
     </footer>
+
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
