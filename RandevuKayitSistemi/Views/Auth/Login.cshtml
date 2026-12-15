@@ -1,0 +1,52 @@
+@model RandevuKayitSistemi.ViewModels.LoginViewModel
+@{
+    ViewData["Title"] = "Giriş Yap";
+    ViewData["BodyClass"] = "page-dark";
+}
+
+<div class="auth-split">
+    @* Sol: yeşil degrade tanıtım paneli *@
+    <div class="auth-visual">
+        <div class="brand-line"><span class="brand-mark">@Icon.Get("pulse")</span> Randevu Kayıt Sistemi</div>
+        <h2>Tekrar<br />hoş geldiniz</h2>
+        <p class="sub">Hasta, doktor ve yöneticiler aynı ekrandan giriş yapar; sistem sizi kendi panelinize yönlendirir.</p>
+        <div class="auth-steps" aria-hidden="true">
+            <div class="on"><span class="dot">1</span>Giriş yapın</div>
+            <div><span class="dot">2</span>Poliklinik ve doktor seçin</div>
+            <div><span class="dot">3</span>Saatinizi onaylayın</div>
+        </div>
+    </div>
+
+    @* Sağ: koyu giriş formu *@
+    <div class="auth-form">
+        <h1>Sisteme Giriş</h1>
+        <p class="muted mb-4">Kullanıcı adınız ve parolanızla devam edin.</p>
+
+        <form asp-action="Login" method="post" novalidate>
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+            <input type="hidden" asp-for="ReturnUrl" />
+
+            <div class="mb-3">
+                <label asp-for="UserName" class="form-label"></label>
+                <input asp-for="UserName" class="form-control" autocomplete="username" placeholder="ör. ayse.demir" autofocus />
+                <span asp-validation-for="UserName" class="text-danger small"></span>
+            </div>
+
+            <div class="mb-4">
+                <label asp-for="Password" class="form-label"></label>
+                <input asp-for="Password" class="form-control" autocomplete="current-password" placeholder="Parolanız" />
+                <span asp-validation-for="Password" class="text-danger small"></span>
+            </div>
+
+            <button type="submit" class="btn btn-submit w-100">Giriş Yap</button>
+        </form>
+
+        <div class="info-note mt-4">@Icon.Get("lock") Parolalar veritabanında şifrelenmiş (hash) olarak saklanır.</div>
+
+        <p class="switch text-center mt-4 mb-0">Hesabınız yok mu? <a asp-action="Register">Hasta olarak kayıt olun</a></p>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

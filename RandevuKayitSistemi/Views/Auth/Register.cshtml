@@ -1,0 +1,72 @@
+@model RandevuKayitSistemi.ViewModels.RegisterViewModel
+@{
+    ViewData["Title"] = "Hasta Kayıt";
+    ViewData["BodyClass"] = "page-dark";
+}
+
+<div class="auth-split">
+    @* Sol: yeşil degrade tanıtım paneli *@
+    <div class="auth-visual">
+        <div class="brand-line"><span class="brand-mark">@Icon.Get("pulse")</span> Randevu Kayıt Sistemi</div>
+        <h2>Hemen<br />başlayın</h2>
+        <p class="sub">Hasta hesabınızı oluşturun, ardından birkaç adımda ilk randevunuzu alın.</p>
+        <div class="auth-steps" aria-hidden="true">
+            <div class="on"><span class="dot">1</span>Hesabınızı oluşturun</div>
+            <div><span class="dot">2</span>Poliklinik ve doktor seçin</div>
+            <div><span class="dot">3</span>Randevunuzu alın</div>
+        </div>
+    </div>
+
+    @* Sağ: koyu kayıt formu *@
+    <div class="auth-form">
+        <h1>Hasta Kaydı</h1>
+        <p class="muted mb-4">Bilgilerinizi girin. <span class="text-danger">*</span> ile işaretli alanlar zorunludur.</p>
+
+        <form asp-action="Register" method="post" novalidate>
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+            <div class="row g-3">
+                <div class="col-12 col-sm-6">
+                    <label asp-for="FullName" class="form-label"></label> <span class="text-danger" aria-hidden="true">*</span>
+                    <input asp-for="FullName" class="form-control" autocomplete="name" placeholder="ör. Ayşe Demir" />
+                    <span asp-validation-for="FullName" class="text-danger small"></span>
+                </div>
+                <div class="col-12 col-sm-6">
+                    <label asp-for="UserName" class="form-label"></label> <span class="text-danger" aria-hidden="true">*</span>
+                    <input asp-for="UserName" class="form-control" autocomplete="username" placeholder="ör. ayse.demir" />
+                    <span asp-validation-for="UserName" class="text-danger small"></span>
+                </div>
+                <div class="col-12 col-sm-6">
+                    <label asp-for="Phone" class="form-label"></label>
+                    <input asp-for="Phone" class="form-control" type="tel" inputmode="numeric" autocomplete="tel" data-phone placeholder="05XXXXXXXXX" />
+                    <span asp-validation-for="Phone" class="text-danger small"></span>
+                </div>
+                <div class="col-12 col-sm-6">
+                    <label asp-for="Email" class="form-label"></label>
+                    <input asp-for="Email" class="form-control" autocomplete="email" placeholder="ornek@mail.com" />
+                    <span asp-validation-for="Email" class="text-danger small"></span>
+                </div>
+                <div class="col-12 col-sm-6">
+                    <label asp-for="Password" class="form-label"></label> <span class="text-danger" aria-hidden="true">*</span>
+                    <input asp-for="Password" class="form-control" autocomplete="new-password" placeholder="En az 6 karakter" />
+                    <span asp-validation-for="Password" class="text-danger small"></span>
+                </div>
+                <div class="col-12 col-sm-6">
+                    <label asp-for="ConfirmPassword" class="form-label"></label> <span class="text-danger" aria-hidden="true">*</span>
+                    <input asp-for="ConfirmPassword" class="form-control" autocomplete="new-password" placeholder="Parolayı tekrar girin" />
+                    <span asp-validation-for="ConfirmPassword" class="text-danger small"></span>
+                </div>
+            </div>
+
+            <div class="form-text mt-2 mb-4">Kullanıcı adında harf, rakam, nokta ve alt çizgi kullanabilirsiniz.</div>
+
+            <button type="submit" class="btn btn-submit w-100">Kayıt Ol</button>
+        </form>
+
+        <p class="switch text-center mt-4 mb-0">Zaten hesabınız var mı? <a asp-action="Login">Giriş yapın</a></p>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}
