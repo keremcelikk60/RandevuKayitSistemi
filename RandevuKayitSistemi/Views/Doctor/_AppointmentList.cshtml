@@ -1,0 +1,33 @@
+@model List<Appointment>
+@{
+    // Doktorun randevu listesi: saat kutusu + hasta bilgisi + durum
+    var now = DateTime.Now;
+}
+
+<div class="appt-list">
+    @foreach (var a in Model)
+    {
+        var isPast = a.AppointmentDate + a.AppointmentTime <= now;
+        <div class="appt-item @(isPast ? "is-muted" : "")">
+            <div class="time-chip">@DisplayHelper.FormatTime(a.AppointmentTime)</div>
+            <div class="avatar d-none d-sm-inline-flex">@DisplayHelper.Initials(a.Patient?.FullName)</div>
+            <div class="appt-body">
+                <div class="appt-title">@a.Patient?.FullName</div>
+                <div class="appt-meta">
+                    <span>@Icon.Get("phone") @(string.IsNullOrEmpty(a.Patient?.Phone) ? "Telefon yok" : a.Patient!.Phone)</span>
+                    @if (!string.IsNullOrEmpty(a.Patient?.Email))
+                    {
+                        <span>@Icon.Get("mail") @a.Patient.Email</span>
+                    }
+                </div>
+            </div>
+            <div class="appt-side">
+                <span class="@DisplayHelper.StatusBadgeClass(a.Status)">@a.Status</span>
+                @if (isPast)
+                {
+                    <span class="small text-muted">Saati geçti</span>
+                }
+            </div>
+        </div>
+    }
+</div>

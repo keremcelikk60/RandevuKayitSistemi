@@ -1,0 +1,161 @@
+@model DoctorScheduleViewModel
+@{
+    ViewData["Title"] = Model.IsPast ? "Geçmiş Randevular" : Model.IsWeekly ? "Önümüzdeki 7 Gün" : "Günlük Program";
+    var today = DateTime.Today;
+    var selected = Model.SelectedDate.ToString("yyyy-MM-dd");
+    var prevDay = Model.SelectedDate.AddDays(-1).ToString("yyyy-MM-dd");
+    var nextDay = Model.SelectedDate.AddDays(1).ToString("yyyy-MM-dd");
+    string Tab(bool active) => active ? "active" : "";
+}
+
+<section class="panel-hero">
+    <div class="ph-row">
+        <div class="d-flex align-items-center gap-3">
+            <span class="row-avatar" style="width:3.5rem;height:3.5rem;font-size:1.1rem;background:#8fd3b8;color:var(--app-night)">@DisplayHelper.Initials(Model.DoctorFullName)</span>
+            <div>
+                <div class="ph-eyebrow mb-1">@Icon.Get("calendar") Doktor Paneli · @Model.ClinicName</div>
+                <h1>@Model.DoctorName</h1>
+                <p class="ph-lead">Bugün @DisplayHelper.FormatDate(today), @DisplayHelper.DayName(today.DayOfWeek). Size ait onaylı randevular aşağıda listelenir.</p>
+            </div>
+        </div>
+        <div class="ph-stats">
+            <a class="ph-stat" asp-action="Schedule" asp-route-view="daily"><b>@Model.TodayCount</b><span>Bugünkü randevu</span></a>
+            <a class="ph-stat" asp-action="Schedule" asp-route-view="weekly"><b>@Model.Next7Count</b><span>Önümüzdeki 7 gün</span></a>
+            <div class="ph-stat">
+                @if (Model.NextAppointment != null)
+                {
+                    var n = Model.NextAppointment;
+                    <b class="fs-6 text-truncate" style="max-width:11rem">@n.Patient?.FullName</b>
+                    <span>Sıradaki · @(n.AppointmentDate == today ? "Bugün" : DisplayHelper.FormatDate(n.AppointmentDate)) @DisplayHelper.FormatTime(n.AppointmentTime)</span>
+                }
+                else
+                {
+                    <b class="fs-6">Bekleyen yok</b>
+                    <span>Sıradaki hasta</span>
+                }
+            </div>
+        </div>
+    </div>
+    <nav class="ph-tabs" aria-label="Program görünümü">
+        <a class="@Tab(Model.IsDaily)" asp-action="Schedule" asp-route-view="daily" aria-current="@(Model.IsDaily ? "page" : null)">@Icon.Get("calendar") Günlük Program <span class="count">@Model.TodayCount</span></a>
+        <a class="@Tab(Model.IsWeekly)" asp-action="Schedule" asp-route-view="weekly" aria-current="@(Model.IsWeekly ? "page" : null)">@Icon.Get("list") Önümüzdeki 7 Gün <span class="count">@Model.Next7Count</span></a>
+        <a class="@Tab(Model.IsPast)" asp-action="Schedule" asp-route-view="past" aria-current="@(Model.IsPast ? "page" : null)">@Icon.Get("history") Geçmiş Randevular <span class="count">@Model.PastCount</span></a>
+    </nav>
+</section>
+
+@if (Model.IsDaily)
+{
+    <div class="app-card" id="program">
+        <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <h2 class="section-title">
+                @(Model.SelectedDate == today ? "Bugün" : DisplayHelper.FormatDate(Model.SelectedDate)),
+                @DisplayHelper.DayName(Model.SelectedDate.DayOfWeek)
+                <span class="text-muted fw-normal small">· @Model.Appointments.Count randevu</span>
+            </h2>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <a asp-action="Schedule" asp-route-view="daily" asp-route-date="@prevDay" asp-fragment="program" class="btn btn-sm btn-soft" aria-label="Önceki gün">@Icon.Get("chevron-left")</a>
+                <form method="get" action="@Url.Action("Schedule")#program" class="m-0">
+                    <input type="hidden" name="view" value="daily" />
+                    <label for="date" class="visually-hidden">Gün seçin</label>
+                    <input type="date" id="date" name="date" class="form-control form-control-sm" value="@selected" data-auto-submit />
+                    <noscript><button type="submit" class="btn btn-sm btn-outline-primary mt-1">Git</button></noscript>
+                </form>
+                <a asp-action="Schedule" asp-route-view="daily" asp-route-date="@nextDay" asp-fragment="program" class="btn btn-sm btn-soft" aria-label="Sonraki gün">@Icon.Get("chevron-right")</a>
+                @if (Model.SelectedDate != today)
+                {
+                    <a asp-action="Schedule" asp-route-view="daily" asp-fragment="program" class="btn btn-sm btn-primary">Bugüne dön</a>
+                }
+            </div>
+        </div>
+        <div class="card-body">
+            @if (Model.Appointments.Any())
+            {
+                <partial name="_AppointmentList" model="Model.Appointments" />
+            }
+            else
+            {
+                <div class="empty-state">
+                    <span class="icon-tile">@Icon.Get("calendar")</span>
+                    <h2>Bu gün için randevunuz yok</h2>
+                    <p>Seçtiğiniz günde size ait onaylanmış bir randevu bulunmuyor. Önümüzdeki günlere göz atabilirsiniz.</p>
+                    <a asp-action="Schedule" asp-route-view="weekly" class="btn btn-outline-primary">Önümüzdeki 7 güne bak</a>
+                </div>
+            }
+        </div>
+    </div>
+}
+else if (Model.IsWeekly)
+{
+    <div class="app-card">
+        <div class="card-header">
+            <h2 class="section-title">
+                @DisplayHelper.FormatDate(Model.RangeStart) – @DisplayHelper.FormatDate(Model.RangeEnd)
+                <span class="text-muted fw-normal small">· Toplam @Model.Appointments.Count randevu</span>
+            </h2>
+        </div>
+        <div class="card-body">
+            @for (var day = Model.RangeStart; day <= Model.RangeEnd; day = day.AddDays(1))
+            {
+                var current = day;
+                var list = Model.Appointments.Where(a => a.AppointmentDate == current).ToList();
+                <section class="day-group" aria-label="@DisplayHelper.FormatDate(current)">
+                    <div class="day-heading">
+                        <span>@DisplayHelper.DayName(current.DayOfWeek), @DisplayHelper.FormatDate(current)</span>
+                        @if (current == today)
+                        {
+                            <span class="today-pill">Bugün</span>
+                        }
+                        <span class="line"></span>
+                        <span class="count-pill">@list.Count randevu</span>
+                    </div>
+                    @if (list.Any())
+                    {
+                        <partial name="_AppointmentList" model="list" />
+                    }
+                    else
+                    {
+                        <div class="day-empty">Randevu yok</div>
+                    }
+                </section>
+            }
+        </div>
+    </div>
+}
+else
+{
+    <div class="app-card">
+        <div class="card-header">
+            <h2 class="section-title">
+                Geçmiş Randevular
+                <span class="text-muted fw-normal small">· @Model.Appointments.Count randevu</span>
+            </h2>
+        </div>
+        <div class="card-body">
+            @if (!Model.Appointments.Any())
+            {
+                <div class="empty-state">
+                    <span class="icon-tile slate">@Icon.Get("history")</span>
+                    <h2>Henüz geçmiş randevunuz yok</h2>
+                    <p>Saati geçen onaylı randevularınız burada tarih sırasıyla listelenir.</p>
+                </div>
+            }
+            else
+            {
+                foreach (var group in Model.Appointments.GroupBy(a => a.AppointmentDate))
+                {
+                    var list = group.OrderBy(a => a.AppointmentTime).ToList();
+                    <section class="day-group" aria-label="@DisplayHelper.FormatDate(group.Key)">
+                        <div class="day-heading">
+                            <span>@DisplayHelper.DayName(group.Key.DayOfWeek), @DisplayHelper.FormatDate(group.Key)</span>
+                            <span class="line"></span>
+                            <span class="count-pill">@list.Count randevu</span>
+                        </div>
+                        <partial name="_AppointmentList" model="list" />
+                    </section>
+                }
+            }
+        </div>
+    </div>
+}
+
+<p class="small text-muted mt-3 d-flex align-items-center gap-1">@Icon.Get("info") Bu ekranda yalnızca size ait onaylanmış randevular görüntülenir. İptal edilen randevular listede yer almaz.</p>
