@@ -1,0 +1,44 @@
+@model Appointment
+@{
+    // Hastanın tek randevu kartı: takvim yaprağı + saat/doktor/poliklinik + durum + iptal
+    var now = DateTime.Now;
+    var isPast = Model.AppointmentDate + Model.AppointmentTime <= now;
+    var isCancelled = Model.Status == AppointmentStatus.IptalEdildi;
+    var canCancel = Model.Status == AppointmentStatus.Onaylandi && !isPast;
+    var showCancel = ViewData["ShowCancel"] as bool? ?? true;
+    var doctorName = $"{Model.Doctor?.Title} {Model.Doctor?.User?.FullName}";
+}
+
+<div class="appt-item @(isCancelled ? "is-muted is-cancelled" : isPast ? "is-muted" : "")">
+    <div class="date-chip" aria-hidden="true">
+        <span class="day">@Model.AppointmentDate.Day.ToString("00")</span>
+        <span class="month">@DisplayHelper.MonthShort(Model.AppointmentDate)</span>
+    </div>
+    <div class="appt-body">
+        <div class="appt-title">
+            @DisplayHelper.FormatTime(Model.AppointmentTime) · @Model.Doctor?.Clinic?.ClinicName
+        </div>
+        <div class="appt-meta">
+            <span>@Icon.Get("user") @doctorName</span>
+            <span>@Icon.Get("calendar") @DisplayHelper.FormatDate(Model.AppointmentDate), @DisplayHelper.DayName(Model.AppointmentDate.DayOfWeek)</span>
+        </div>
+    </div>
+    <div class="appt-side">
+        @if (isPast && !isCancelled)
+        {
+            <span class="badge-status badge-past">Geçmiş · @Model.Status</span>
+        }
+        else
+        {
+            <span class="@DisplayHelper.StatusBadgeClass(Model.Status)">@Model.Status</span>
+        }
+        @if (canCancel && showCancel)
+        {
+            <form asp-action="CancelAppointment" method="post" class="m-0"
+                  data-confirm-title="Randevu iptali" data-confirm-ok="Evet, iptal et" data-confirm="@DisplayHelper.FormatDate(Model.AppointmentDate) @DisplayHelper.FormatTime(Model.AppointmentTime) tarihli @doctorName randevunuzu iptal etmek istediğinize emin misiniz?">
+                <input type="hidden" name="id" value="@Model.Id" />
+                <button type="submit" class="btn btn-sm btn-outline-danger">@Icon.Get("x") Randevu İptal Et</button>
+            </form>
+        }
+    </div>
+</div>

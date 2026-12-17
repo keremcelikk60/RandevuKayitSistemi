@@ -1,0 +1,298 @@
+@model CreateAppointmentViewModel
+@{
+    ViewData["Title"] = "Randevu Al";
+    var dateValue = Model.Date.ToString("yyyy-MM-dd");
+    var minDate = DateTime.Today.ToString("yyyy-MM-dd");
+    var maxDate = DateTime.Today.AddDays(RandevuKayitSistemi.Controllers.PatientController.MaxDaysAhead).ToString("yyyy-MM-dd");
+    var step = Model.CurrentStep;
+    string StepCss(int n) => n < step ? "done" : n == step ? "current" : "";
+    var workDays = Model.DoctorSchedules.Select(s => s.DayOfWeek).ToHashSet();
+    var hasFree = Model.Slots.Any(s => s.State == SlotState.Uygun);
+    var isToday = Model.Date == DateTime.Today;
+}
+
+<section class="panel-hero">
+    <div class="ph-row">
+        <div>
+            <div class="ph-eyebrow">@Icon.Get("plus") Yeni randevu</div>
+            <h1>Randevu <em>oluştur</em></h1>
+            <p class="ph-lead">Sırayla poliklinik, doktor, tarih ve saat seçin. Yalnızca boş saatler seçilebilir.</p>
+        </div>
+    </div>
+</section>
+
+@* Adım göstergesi *@
+<ol class="stepper" aria-label="Randevu adımları">
+    <li class="@StepCss(1)">
+        <span class="num">@(step > 1 ? "✓" : "1")</span>
+        <span class="step-text">Poliklinik<small>@(Model.SelectedClinic?.ClinicName ?? "Seçilmedi")</small></span>
+    </li>
+    <li class="@StepCss(2)">
+        <span class="num">@(step > 2 ? "✓" : "2")</span>
+        <span class="step-text">Doktor<small>@(Model.SelectedDoctor != null ? Model.SelectedDoctor.User?.FullName : "Seçilmedi")</small></span>
+    </li>
+    <li class="@StepCss(3)">
+        <span class="num">@(step > 3 ? "✓" : "3")</span>
+        <span class="step-text">Tarih<small>@(step == 4 ? DisplayHelper.FormatDate(Model.Date) : "Seçilmedi")</small></span>
+    </li>
+    <li class="@StepCss(4)">
+        <span class="num">4</span>
+        <span class="step-text">Saat<small>Uygun saati seçin</small></span>
+    </li>
+</ol>
+
+@* 1. Poliklinik *@
+<div class="app-card step-card" id="adim-1">
+    <div class="card-header"><h2 class="section-title"><span class="step-num">1</span> Poliklinik seçin</h2></div>
+    <div class="card-body">
+        @if (!Model.Clinics.Any())
+        {
+            <p class="text-muted mb-0">Şu anda randevu veren poliklinik bulunmuyor.</p>
+        }
+        <div class="choice-grid">
+            @foreach (var c in Model.Clinics)
+            {
+                var isSel = Model.ClinicId == c.Id;
+                if (!Model.BookableClinicIds.Contains(c.Id))
+                {
+                    @* Aktif doktoru veya çalışma saati olmayan poliklinik: görünür ama seçilemez *@
+                    <div class="choice off" aria-disabled="true" title="Bu poliklinikte şu anda randevu veren doktor yok">
+                        <span class="icon-tile sm slate">@Icon.Get("clinic")</span>
+                        <span>
+                            <span class="choice-title d-block">@c.ClinicName</span>
+                            <span class="choice-sub">Şu anda randevu verilmiyor</span>
+                        </span>
+                    </div>
+                    continue;
+                }
+                Model.UpcomingByClinic.TryGetValue(c.Id, out var mine);
+                <a class="choice @(isSel ? "selected" : "")" asp-action="CreateAppointment" asp-route-clinicId="@c.Id" asp-fragment="adim-2" aria-current="@(isSel ? "true" : null)">
+                    <span class="icon-tile sm">@Icon.Get("clinic")</span>
+                    <span>
+                        <span class="choice-title d-block">@c.ClinicName</span>
+                        <span class="choice-sub">@c.HospitalName</span>
+                        @if (mine != null)
+                        {
+                            <span class="d-block mt-1"><span class="mini-stat warn">Randevunuz var: @DisplayHelper.FormatDate(mine.AppointmentDate) · @DisplayHelper.FormatTime(mine.AppointmentTime)</span></span>
+                        }
+                    </span>
+                    @if (isSel)
+                    {
+                        <span class="check">@Icon.Get("check", "icon-lg")</span>
+                    }
+                </a>
+            }
+        </div>
+    </div>
+</div>
+
+@* Seçilen poliklinikte zaten yaklaşan randevu varsa ikinci randevu alınamaz (MHRS kuralı) *@
+@if (Model.ClinicId.HasValue && Model.ExistingInSelectedClinic != null)
+{
+    var ex = Model.ExistingInSelectedClinic;
+    <div class="app-card step-card" id="adim-2">
+        <div class="card-body">
+            <div class="empty-state py-3">
+                <span class="icon-tile amber">@Icon.Get("calendar")</span>
+                <h2>Bu poliklinikte zaten randevunuz var</h2>
+                <p>
+                    @Model.SelectedClinic?.ClinicName polikliniğinde
+                    <strong>@DisplayHelper.FormatDate(ex.AppointmentDate), @DisplayHelper.DayName(ex.AppointmentDate.DayOfWeek) · @DisplayHelper.FormatTime(ex.AppointmentTime)</strong>
+                    tarihli (@ex.Doctor?.Title @ex.Doctor?.User?.FullName) randevunuz bulunuyor.
+                    Aynı poliklinikten, mevcut randevunuzun saati geçmeden ikinci bir randevu alınamaz;
+                    farklı bir gün veya doktor istiyorsanız önce mevcut randevunuzu iptal edin.
+                </p>
+                <div class="d-flex flex-wrap justify-content-center gap-2">
+                    <a asp-action="MyAppointments" class="btn btn-primary">@Icon.Get("list") Randevularıma git</a>
+                    <a asp-action="CreateAppointment" asp-fragment="adim-1" class="btn btn-outline-secondary">Başka poliklinik seç</a>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@* 2. Doktor *@
+@if (Model.ClinicId.HasValue && Model.ExistingInSelectedClinic == null)
+{
+    <div class="app-card step-card" id="adim-2">
+        <div class="card-header"><h2 class="section-title"><span class="step-num">2</span> Doktor seçin</h2></div>
+        <div class="card-body">
+            @if (!Model.Doctors.Any())
+            {
+                <div class="alert alert-warning mb-0">Bu poliklinikte şu anda randevu veren doktor bulunmuyor. Lütfen başka bir poliklinik seçin.</div>
+            }
+            <div class="choice-grid">
+                @foreach (var d in Model.Doctors)
+                {
+                    var isSel = Model.DoctorId == d.Id;
+                    var days = Model.SchedulesByDoctor.TryGetValue(d.Id, out var sch)
+                        ? string.Join(", ", sch.Select(s => DisplayHelper.DayShort(s.DayOfWeek)).Distinct())
+                        : "Çalışma günü tanımlı değil";
+                    if (!Model.SchedulesByDoctor.ContainsKey(d.Id))
+                    {
+                        <div class="choice off" aria-disabled="true" title="Doktorun çalışma saati tanımlı değil">
+                            <span class="avatar">@DisplayHelper.Initials(d.User?.FullName)</span>
+                            <span>
+                                <span class="choice-title d-block">@d.Title @d.User?.FullName</span>
+                                <span class="choice-sub">Şu anda randevu vermiyor</span>
+                            </span>
+                        </div>
+                        continue;
+                    }
+                    <a class="choice @(isSel ? "selected" : "")" asp-action="CreateAppointment" asp-route-clinicId="@Model.ClinicId" asp-route-doctorId="@d.Id" asp-fragment="adim-3" aria-current="@(isSel ? "true" : null)">
+                        <span class="avatar">@DisplayHelper.Initials(d.User?.FullName)</span>
+                        <span>
+                            <span class="choice-title d-block">@d.Title @d.User?.FullName</span>
+                            <span class="choice-sub">@Icon.Get("calendar") @days</span>
+                        </span>
+                        @if (isSel)
+                        {
+                            <span class="check">@Icon.Get("check", "icon-lg")</span>
+                        }
+                    </a>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@* 3. Tarih ve 4. Saat *@
+@if (Model.SelectedDoctor != null)
+{
+    var doctorName = $"{Model.SelectedDoctor.Title} {Model.SelectedDoctor.User?.FullName}";
+
+    <div class="app-card step-card" id="adim-3">
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <h2 class="section-title"><span class="step-num">3</span> Tarih seçin</h2>
+            <form method="get" action="@Url.Action("CreateAppointment")#adim-4" class="d-flex align-items-center gap-2 m-0">
+                <input type="hidden" name="clinicId" value="@Model.ClinicId" />
+                <input type="hidden" name="doctorId" value="@Model.DoctorId" />
+                <label for="date" class="small text-muted text-nowrap">Başka bir tarih:</label>
+                <input type="date" id="date" name="date" class="form-control form-control-sm" value="@dateValue" min="@minDate" max="@maxDate" data-auto-submit />
+                <noscript><button type="submit" class="btn btn-sm btn-outline-primary">Göster</button></noscript>
+            </form>
+        </div>
+        <div class="card-body">
+            <div class="date-strip">
+                @for (var i = 0; i < 14; i++)
+                {
+                    var d = DateTime.Today.AddDays(i);
+                    var isSel = d == Model.Date;
+                    var works = workDays.Contains(d.DayOfWeek);
+                    if (works)
+                    {
+                        <a class="date-pick @(isSel ? "selected" : "")" asp-action="CreateAppointment" asp-route-clinicId="@Model.ClinicId" asp-route-doctorId="@Model.DoctorId" asp-route-date="@d.ToString("yyyy-MM-dd")" asp-fragment="adim-4" aria-current="@(isSel ? "date" : null)" aria-label="@DisplayHelper.FormatDate(d) @DisplayHelper.DayName(d.DayOfWeek)">
+                            <span class="dname">@(i == 0 ? "Bugün" : DisplayHelper.DayShort(d.DayOfWeek))</span>
+                            <span class="dnum">@d.Day</span>
+                            <span class="dmonth">@DisplayHelper.MonthShort(d)</span>
+                        </a>
+                    }
+                    else
+                    {
+                        <span class="date-pick off @(isSel ? "selected" : "")" title="Doktor bu gün çalışmıyor" aria-label="@DisplayHelper.FormatDate(d) - doktor çalışmıyor">
+                            <span class="dname">@(i == 0 ? "Bugün" : DisplayHelper.DayShort(d.DayOfWeek))</span>
+                            <span class="dnum">@d.Day</span>
+                            <span class="dmonth">Kapalı</span>
+                        </span>
+                    }
+                }
+            </div>
+            <p class="small text-muted mt-3 mb-0">@Icon.Get("info") Soluk görünen günlerde doktor çalışmamaktadır. Daha ileri bir gün için sağ üstteki tarih kutusunu kullanın (en fazla @RandevuKayitSistemi.Controllers.PatientController.MaxDaysAhead gün sonrası).</p>
+        </div>
+    </div>
+
+    <div class="app-card step-card" id="adim-4">
+        <div class="card-header">
+            <h2 class="section-title">
+                <span class="step-num">4</span> Saat seçin
+                <span class="text-muted fw-normal small">· @DisplayHelper.FormatDate(Model.Date), @DisplayHelper.DayName(Model.Date.DayOfWeek)</span>
+            </h2>
+        </div>
+        <div class="card-body">
+            @if (!hasFree)
+            {
+                <div class="empty-state py-3">
+                    <span class="icon-tile amber">@Icon.Get("clock")</span>
+                    @if (!workDays.Contains(Model.Date.DayOfWeek))
+                    {
+                        <h2>Doktor bu gün çalışmıyor</h2>
+                        <p>@doctorName @DisplayHelper.DayName(Model.Date.DayOfWeek) günleri hasta kabul etmiyor. Yukarıdan koyu renkli bir gün seçin.</p>
+                    }
+                    else if (isToday && !Model.Slots.Any())
+                    {
+                        <h2>Bugünün randevu saatleri sona erdi</h2>
+                        <p>Yarını veya yukarıdan başka bir günü seçerek uygun saatlere bakabilirsiniz.</p>
+                    }
+                    else
+                    {
+                        <h2>Bu tarihte boş saat kalmadı</h2>
+                        <p>Tüm saatler dolu. Yukarıdan başka bir gün seçerek uygun saatlere bakabilirsiniz.</p>
+                    }
+                </div>
+            }
+            @if (Model.Slots.Any() && !hasFree)
+            {
+                @* Saatler dolu olsa da hangi saatlerin dolu olduğu gösterilir (onay düğmesi yok) *@
+                <div class="slot-grid mt-2" aria-label="Dolu saatler">
+                    @foreach (var slot in Model.Slots)
+                    {
+                        <div class="slot slot-busy" aria-disabled="true">
+                            <span class="slot-time">@DisplayHelper.FormatTime(slot.Time)</span>
+                            <span class="slot-label">@(slot.State == SlotState.Dolu ? "Dolu" : "Randevunuz var")</span>
+                        </div>
+                    }
+                </div>
+            }
+            @if (hasFree)
+            {
+                <form asp-action="CreateAppointment" method="post" id="bookingForm">
+                    <input type="hidden" name="doctorId" value="@Model.DoctorId" />
+                    <input type="hidden" name="date" value="@dateValue" />
+
+                    <fieldset>
+                        <legend class="visually-hidden">Randevu saati seçin</legend>
+                        <div class="slot-grid">
+                            @foreach (var slot in Model.Slots)
+                            {
+                                var t = DisplayHelper.FormatTime(slot.Time);
+                                var id = "slot-" + t.Replace(":", "");
+                                if (slot.State == SlotState.Uygun)
+                                {
+                                    <input type="radio" class="btn-check" name="time" id="@id" value="@t" autocomplete="off" required />
+                                    <label class="slot slot-free" for="@id">
+                                        <span class="slot-time">@t</span>
+                                        <span class="slot-label">Uygun</span>
+                                    </label>
+                                }
+                                else
+                                {
+                                    <div class="slot slot-busy" aria-disabled="true">
+                                        <span class="slot-time">@t</span>
+                                        <span class="slot-label">@(slot.State == SlotState.Dolu ? "Dolu" : "Randevunuz var")</span>
+                                    </div>
+                                }
+                            }
+                        </div>
+                    </fieldset>
+
+                    <div class="small text-muted mt-3">
+                        <span class="legend legend-free">Uygun</span>
+                        <span class="legend legend-busy">Dolu / Seçilemez</span>
+                        <span class="legend legend-selected">Seçilen</span>
+                    </div>
+
+                    <div class="summary-bar">
+                        <div>
+                            <div class="small text-muted">Randevu özeti</div>
+                            <div class="fw-semibold" style="color:var(--app-ink)">
+                                @Model.SelectedClinic?.ClinicName · @doctorName · @DisplayHelper.FormatDate(Model.Date)
+                                · Saat: <span id="selectedTime">seçilmedi</span>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-lg">@Icon.Get("check") Randevuyu Onayla</button>
+                    </div>
+                </form>
+            }
+        </div>
+    </div>
+}

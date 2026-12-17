@@ -1,0 +1,81 @@
+@model PatientDashboardViewModel
+@{
+    ViewData["Title"] = "Hasta Paneli";
+    var next = Model.Upcoming.FirstOrDefault();
+    var today = DateTime.Today;
+}
+
+<section class="panel-hero">
+    <div class="ph-row">
+        <div>
+            <div class="ph-eyebrow">@Icon.Get("user") Hasta Paneli</div>
+            <h1>Hoş geldiniz,<br /><em>@Model.FullName</em></h1>
+            <p class="ph-lead mb-3">Randevularınızı buradan takip edebilir, birkaç adımda yeni randevu alabilirsiniz.</p>
+            <a asp-action="CreateAppointment" class="btn btn-lg btn-pill-light">Yeni Randevu Al <span class="arrow-dot">@Icon.Get("arrow-up-right")</span></a>
+        </div>
+        <div class="ph-stats">
+            <a class="ph-stat" asp-action="MyAppointments" asp-route-tab="upcoming"><b>@Model.ActiveCount</b><span>Yaklaşan randevu</span></a>
+            <a class="ph-stat" asp-action="MyAppointments" asp-route-tab="past"><b>@Model.PastCount</b><span>Geçmiş randevu</span></a>
+            <a class="ph-stat" asp-action="MyAppointments" asp-route-tab="cancelled"><b>@Model.CancelledCount</b><span>İptal edilen</span></a>
+        </div>
+    </div>
+</section>
+
+<div class="row g-3">
+    <div class="col-12 col-lg-5">
+        <div class="app-card h-100">
+            <div class="card-header"><h2 class="section-title">@Icon.Get("clock") Sıradaki Randevunuz</h2></div>
+            <div class="card-body">
+                @if (next == null)
+                {
+                    <div class="empty-state py-3">
+                        <span class="icon-tile">@Icon.Get("calendar")</span>
+                        <h2>Yaklaşan randevunuz yok</h2>
+                        <p>Hemen bir poliklinik seçerek randevu alabilirsiniz.</p>
+                        <a asp-action="CreateAppointment" class="btn btn-primary">Randevu Al</a>
+                    </div>
+                }
+                else
+                {
+                    var days = (next.AppointmentDate - today).Days;
+                    <div class="next-appt">
+                        <div class="label">@(days == 0 ? "Bugün" : days == 1 ? "Yarın" : $"{days} gün sonra")</div>
+                        <div class="big mt-1">@DisplayHelper.FormatDate(next.AppointmentDate) · @DisplayHelper.FormatTime(next.AppointmentTime)</div>
+                        <div class="text-muted">@DisplayHelper.DayName(next.AppointmentDate.DayOfWeek)</div>
+                        <hr />
+                        <div class="d-flex align-items-center gap-2 mb-2">
+                            <span class="avatar sm">@DisplayHelper.Initials(next.Doctor?.User?.FullName)</span>
+                            <div>
+                                <div class="fw-semibold">@next.Doctor?.Title @next.Doctor?.User?.FullName</div>
+                                <div class="small text-muted">@next.Doctor?.Clinic?.ClinicName · @next.Doctor?.Clinic?.HospitalName</div>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-lg-7">
+        <div class="app-card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h2 class="section-title">@Icon.Get("list") Yaklaşan Randevularım</h2>
+                <a asp-action="MyAppointments" class="small">Tümünü gör @Icon.Get("chevron-right")</a>
+            </div>
+            <div class="card-body">
+                @if (!Model.Upcoming.Any())
+                {
+                    <p class="text-muted mb-0">Listelenecek randevu yok.</p>
+                }
+                else
+                {
+                    <div class="appt-list">
+                        @foreach (var a in Model.Upcoming)
+                        {
+                            <partial name="_AppointmentItem" model="a" view-data='new ViewDataDictionary(ViewData) { { "ShowCancel", false } }' />
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,71 @@
+@model PatientAppointmentsViewModel
+@{
+    ViewData["Title"] = "Randevularım";
+    string Tab(string t) => Model.Tab == t ? "active" : "";
+}
+
+<section class="panel-hero">
+    <div class="ph-row">
+        <div>
+            <div class="ph-eyebrow">@Icon.Get("list") Hasta Paneli</div>
+            <h1>Randevularım</h1>
+            <p class="ph-lead">Yaklaşan, geçmiş ve iptal ettiğiniz randevularınız. Yaklaşan bir randevuyu buradan iptal edebilirsiniz.</p>
+        </div>
+        <a asp-action="CreateAppointment" class="btn btn-lg btn-pill-light">Yeni Randevu Al <span class="arrow-dot">@Icon.Get("arrow-up-right")</span></a>
+    </div>
+    <nav class="ph-tabs" aria-label="Randevu listesi">
+        <a class="@Tab("upcoming")" asp-action="MyAppointments" asp-route-tab="upcoming" aria-current="@(Model.Tab == "upcoming" ? "page" : null)">
+            @Icon.Get("calendar") Yaklaşan <span class="count">@Model.Upcoming.Count</span>
+        </a>
+        <a class="@Tab("past")" asp-action="MyAppointments" asp-route-tab="past" aria-current="@(Model.Tab == "past" ? "page" : null)">
+            @Icon.Get("history") Geçmiş <span class="count">@Model.Past.Count</span>
+        </a>
+        <a class="@Tab("cancelled")" asp-action="MyAppointments" asp-route-tab="cancelled" aria-current="@(Model.Tab == "cancelled" ? "page" : null)">
+            @Icon.Get("x") İptal Edilenler <span class="count">@Model.Cancelled.Count</span>
+        </a>
+    </nav>
+</section>
+
+@if (!Model.Current.Any())
+{
+    <div class="app-card">
+        @if (Model.Tab == "past")
+        {
+            <div class="empty-state">
+                <span class="icon-tile slate">@Icon.Get("history")</span>
+                <h2>Geçmiş randevunuz yok</h2>
+                <p>Saati geçen randevularınız burada listelenir.</p>
+            </div>
+        }
+        else if (Model.Tab == "cancelled")
+        {
+            <div class="empty-state">
+                <span class="icon-tile rose">@Icon.Get("x")</span>
+                <h2>İptal ettiğiniz randevu yok</h2>
+                <p>İptal ettiğiniz randevular burada görünür. İptal edilen saat diğer hastalara tekrar açılır.</p>
+            </div>
+        }
+        else
+        {
+            <div class="empty-state">
+                <span class="icon-tile">@Icon.Get("calendar")</span>
+                <h2>Yaklaşan randevunuz yok</h2>
+                <p>Poliklinik ve doktor seçerek birkaç adımda randevu alabilirsiniz.</p>
+                <a asp-action="CreateAppointment" class="btn btn-primary">@Icon.Get("plus") Randevu Al</a>
+            </div>
+        }
+    </div>
+}
+else
+{
+    <div class="appt-list">
+        @foreach (var a in Model.Current)
+        {
+            <partial name="_AppointmentItem" model="a" />
+        }
+    </div>
+    @if (Model.Tab == "upcoming")
+    {
+        <p class="small text-muted mt-3 d-flex align-items-center gap-1">@Icon.Get("info") İptal ettiğiniz randevunun saati anında diğer hastalara açılır.</p>
+    }
+}
