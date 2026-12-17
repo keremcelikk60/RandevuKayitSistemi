@@ -1,0 +1,111 @@
+@model ClinicsPageViewModel
+@{
+    ViewData["Title"] = "Poliklinikler";
+    ViewData["Lead"] = "Hastanedeki bölümleri (Kardiyoloji, Dahiliye…) burada tanımlarsınız. Hasta randevu alırken önce poliklinik seçer; pasif poliklinikler hastalara görünmez.";
+    var isEdit = Model.Form.Id > 0;
+}
+
+<partial name="_AdminNav" />
+
+<div class="row g-3">
+    <div class="col-12 col-lg-8">
+        <div class="app-card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h2 class="section-title mb-0">@Icon.Get("clinic") Kayıtlı poliklinikler</h2>
+                <span class="mini-stat">@Model.Clinics.Count kayıt</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-head">
+                        <tr>
+                            <th>Poliklinik</th>
+                            <th class="text-center">Doktor</th>
+                            <th class="text-center" title="İleri tarihli onaylı randevu sayısı">Randevu</th>
+                            <th>Durum</th>
+                            <th class="text-end">İşlem</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (!Model.Clinics.Any())
+                        {
+                            <tr><td colspan="5" class="text-center text-muted py-4">Henüz poliklinik eklenmemiş. Sağdaki formdan ilk polikliniği ekleyin.</td></tr>
+                        }
+                        @foreach (var row in Model.Clinics)
+                        {
+                            <tr class="@(Model.Form.Id == row.Clinic.Id ? "table-warning" : "")">
+                                <td>
+                                    <div class="fw-semibold">@row.Clinic.ClinicName</div>
+                                    <div class="small text-muted">@row.Clinic.HospitalName@(string.IsNullOrEmpty(row.Clinic.Description) ? "" : " · " + row.Clinic.Description)</div>
+                                </td>
+                                <td class="text-center">@row.DoctorCount</td>
+                                <td class="text-center">@row.ActiveAppointmentCount</td>
+                                <td>
+                                    @if (row.Clinic.IsActive)
+                                    {
+                                        <span class="badge-status badge-approved">Aktif</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge-status badge-neutral">Pasif</span>
+                                    }
+                                </td>
+                                <td class="text-end text-nowrap">
+                                    <a asp-action="Clinics" asp-route-editId="@row.Clinic.Id" asp-fragment="duzenle" class="btn btn-sm btn-outline-primary">Düzenle</a>
+                                    <form asp-action="DeleteClinic" asp-route-id="@row.Clinic.Id" method="post" class="d-inline"
+                                          data-confirm="&quot;@row.Clinic.ClinicName&quot; polikliniğini silmek istediğinize emin misiniz? Bu işlem geri alınamaz.">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">Sil</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <p class="small text-muted mt-2 mb-0">@Icon.Get("info") Doktoru olan poliklinik silinemez, pasif yapılabilir. Yaklaşan randevusu olan poliklinik ise ne silinebilir ne de pasif yapılabilir.</p>
+    </div>
+
+    <div class="col-12 col-lg-4">
+        <div id="duzenle" class="app-card side-form @(isEdit ? "editing" : "")">
+            <div class="card-header"><h2 class="section-title mb-0">@Icon.Get(isEdit ? "settings" : "plus") @(isEdit ? "Polikliniği düzenle" : "Yeni poliklinik")</h2></div>
+            <div class="card-body">
+                <form asp-action="SaveClinic" method="post" novalidate>
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+                    <input type="hidden" asp-for="Form.Id" />
+
+                    <div class="mb-3">
+                        <label asp-for="Form.HospitalName" class="form-label"></label> <span class="text-danger" aria-hidden="true">*</span>
+                        <input asp-for="Form.HospitalName" class="form-control" placeholder="ör. Merkez Hastanesi" />
+                        <span asp-validation-for="Form.HospitalName" class="text-danger small"></span>
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="Form.ClinicName" class="form-label"></label> <span class="text-danger" aria-hidden="true">*</span>
+                        <input asp-for="Form.ClinicName" class="form-control" placeholder="ör. Kardiyoloji" />
+                        <span asp-validation-for="Form.ClinicName" class="text-danger small"></span>
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="Form.Description" class="form-label"></label>
+                        <textarea asp-for="Form.Description" class="form-control" rows="2"></textarea>
+                        <span asp-validation-for="Form.Description" class="text-danger small"></span>
+                    </div>
+                    <div class="form-check mb-3">
+                        <input asp-for="Form.IsActive" class="form-check-input" />
+                        <label asp-for="Form.IsActive" class="form-check-label">Aktif (hastalar bu polikliniği görebilir)</label>
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-success flex-fill">@Icon.Get("check") Kaydet</button>
+                        @if (isEdit)
+                        {
+                            <a asp-action="Clinics" class="btn btn-outline-secondary">Vazgeç</a>
+                        }
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

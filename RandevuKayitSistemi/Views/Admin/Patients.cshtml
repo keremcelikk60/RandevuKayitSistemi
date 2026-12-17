@@ -1,0 +1,139 @@
+@model PatientsPageViewModel
+@{
+    ViewData["Title"] = "Hastalar";
+    ViewData["Lead"] = "Kendi kendine kayıt olan hastaların listesi. İletişim bilgilerini düzeltebilir, parolasını unutan hastaya yeni parola verebilirsiniz.";
+    var editing = Model.Form != null;
+}
+
+<partial name="_AdminNav" />
+
+<div class="row g-3">
+    <div class="col-12 col-xl-8">
+        <div class="app-card">
+            <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <h2 class="section-title mb-0">@Icon.Get("user") Kayıtlı hastalar <span class="mini-stat ms-1">@Model.Patients.Count</span></h2>
+                <form method="get" asp-action="Patients" class="d-flex gap-2" role="search">
+                    <label for="search" class="visually-hidden">Hasta ara</label>
+                    <input id="search" name="search" value="@Model.Search" class="form-control form-control-sm" placeholder="Ad, kullanıcı adı veya telefon" />
+                    <button type="submit" class="btn btn-sm btn-primary">@Icon.Get("search") Ara</button>
+                    @if (!string.IsNullOrEmpty(Model.Search))
+                    {
+                        <a asp-action="Patients" class="btn btn-sm btn-outline-secondary">Temizle</a>
+                    }
+                </form>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-head">
+                        <tr>
+                            <th>Hasta</th>
+                            <th>İletişim</th>
+                            <th>Kayıt</th>
+                            <th class="text-center">Randevu<br /><span class="fw-normal small">aktif / toplam</span></th>
+                            <th class="text-end">İşlem</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (!Model.Patients.Any())
+                        {
+                            <tr><td colspan="5" class="text-center text-muted py-4">Kayıtlı hasta bulunamadı.</td></tr>
+                        }
+                        @foreach (var row in Model.Patients)
+                        {
+                            var p = row.Patient;
+                            <tr class="@(Model.Form?.Id == p.Id ? "table-warning" : "")">
+                                <td>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <span class="row-avatar">@DisplayHelper.Initials(p.FullName)</span>
+                                        <div>
+                                            <div class="fw-semibold">@p.FullName</div>
+                                            <div class="small text-muted">@p.UserName</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="small">
+                                    @(string.IsNullOrEmpty(p.Phone) ? "-" : p.Phone)<br />
+                                    <span class="text-muted">@p.Email</span>
+                                </td>
+                                <td class="small">@DisplayHelper.FormatDate(p.CreatedAt)</td>
+                                <td class="text-center">@row.ActiveAppointments / @row.TotalAppointments</td>
+                                <td class="text-end text-nowrap">
+                                    <a asp-action="Patients" asp-route-editId="@p.Id" asp-fragment="duzenle" asp-route-search="@Model.Search" class="btn btn-sm btn-outline-primary">Düzenle</a>
+                                    <form asp-action="DeletePatient" method="post" class="d-inline"
+                                          data-confirm="@p.FullName adlı hastayı silmek istediğinize emin misiniz? Bu işlem geri alınamaz.">
+                                        <input type="hidden" name="id" value="@p.Id" />
+                                        <input type="hidden" name="search" value="@Model.Search" />
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">Sil</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-xl-4">
+        @if (editing)
+        {
+            <div id="duzenle" class="app-card side-form editing">
+                <div class="card-header"><h2 class="section-title mb-0">@Icon.Get("settings") Hasta bilgilerini düzenle</h2></div>
+                <div class="card-body">
+                    <form asp-action="SavePatient" method="post" novalidate>
+                        <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+                        <input type="hidden" asp-for="Form!.Id" />
+                        <input type="hidden" asp-for="Form!.UserName" />
+                        <input type="hidden" name="search" value="@Model.Search" />
+
+                        <div class="mb-3">
+                            <label asp-for="Form!.FullName" class="form-label"></label> <span class="text-danger" aria-hidden="true">*</span>
+                            <input asp-for="Form!.FullName" class="form-control" />
+                            <span asp-validation-for="Form!.FullName" class="text-danger small"></span>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Kullanıcı Adı</label>
+                            <input class="form-control" value="@Model.Form!.UserName" readonly aria-readonly="true" />
+                        </div>
+                        <div class="mb-3">
+                            <label asp-for="Form!.Phone" class="form-label"></label>
+                            <input asp-for="Form!.Phone" class="form-control" type="tel" inputmode="numeric" autocomplete="tel" data-phone placeholder="05XXXXXXXXX" />
+                            <span asp-validation-for="Form!.Phone" class="text-danger small"></span>
+                        </div>
+                        <div class="mb-3">
+                            <label asp-for="Form!.Email" class="form-label"></label>
+                            <input asp-for="Form!.Email" class="form-control" />
+                            <span asp-validation-for="Form!.Email" class="text-danger small"></span>
+                        </div>
+                        <div class="mb-3">
+                            <label asp-for="Form!.NewPassword" class="form-label"></label>
+                            <input asp-for="Form!.NewPassword" class="form-control" autocomplete="new-password" />
+                            <span asp-validation-for="Form!.NewPassword" class="text-danger small"></span>
+                        </div>
+
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-success flex-fill">@Icon.Get("check") Kaydet</button>
+                            <a asp-action="Patients" asp-route-search="@Model.Search" class="btn btn-outline-secondary">Vazgeç</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="help-card">
+                <h3>@Icon.Get("info") Hasta yönetimi</h3>
+                <ul>
+                    <li>Hastalar sisteme kendileri kayıt olur; yönetici hasta eklemez.</li>
+                    <li>Düzenlemek için listeden <strong>Düzenle</strong>’ye basın, form burada açılır.</li>
+                    <li>Parola alanı boş bırakılırsa mevcut parola değişmez.</li>
+                    <li>Randevu kaydı (aktif veya geçmiş) olan hasta silinemez.</li>
+                </ul>
+            </div>
+        }
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

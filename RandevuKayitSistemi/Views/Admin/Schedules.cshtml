@@ -1,0 +1,270 @@
+@model SchedulesPageViewModel
+@{
+    ViewData["Title"] = "Çalışma Saatleri";
+    ViewData["Lead"] = "Doktorların hangi gün, hangi saatler arasında hasta kabul ettiğini buradan belirlersiniz. Hastaların randevu ekranında gördüğü saatler bu bilgiden otomatik üretilir.";
+    var isEdit = Model.Form.Id > 0;
+    var slotOptions = new[] { 10, 15, 20, 30, 45, 60 };
+    var selected = Model.FilterDoctorId.HasValue ? Model.Doctors.FirstOrDefault(d => d.Id == Model.FilterDoctorId.Value) : null;
+    var byDoctor = Model.Schedules.GroupBy(s => s.DoctorId).ToDictionary(g => g.Key, g => g.ToList());
+}
+
+<partial name="_AdminNav" />
+
+@* Bu sayfa ne işe yarar? Üç adımda açıklama *@
+<div class="explain-steps">
+    <div>
+        <span class="n">1</span>
+        <div>
+            <h3>Gün ve saat aralığı</h3>
+            <p>Örn. Pazartesi 09:00 – 12:00: doktor o gün bu saatler arasında hasta kabul eder.</p>
+        </div>
+    </div>
+    <div>
+        <span class="n">2</span>
+        <div>
+            <h3>Randevu süresi</h3>
+            <p>Aralık bu süreye bölünür. 30 dk seçilirse 09:00, 09:30, 10:00… saatleri oluşur.</p>
+        </div>
+    </div>
+    <div>
+        <span class="n">3</span>
+        <div>
+            <h3>Hasta tarafı</h3>
+            <p>Hasta randevu alırken yalnızca bu saatleri görür. Tanımı olmayan gün “Kapalı” görünür.</p>
+        </div>
+    </div>
+</div>
+
+@if (!Model.Doctors.Any())
+{
+    <div class="alert alert-warning">Çalışma saati tanımlayabilmek için önce <a asp-action="Doctors">doktor</a> eklemelisiniz.</div>
+}
+else
+{
+    @* Doktor seçimi *@
+    <nav class="doc-pills" aria-label="Doktor seçimi">
+        <a class="doc-pill @(selected == null ? "active" : "")" asp-action="Schedules">
+            <span class="row-avatar">@Icon.Get("users")</span>
+            <span>Tüm doktorlar<small>Haftalık özet</small></span>
+        </a>
+        @foreach (var d in Model.Doctors)
+        {
+            <a class="doc-pill @(selected?.Id == d.Id ? "active" : "")" asp-action="Schedules" asp-route-doctorId="@d.Id" aria-current="@(selected?.Id == d.Id ? "true" : null)">
+                <span class="row-avatar">@DisplayHelper.Initials(d.User?.FullName)</span>
+                <span>@d.Title @d.User?.FullName<small>@d.Clinic?.ClinicName</small></span>
+            </a>
+        }
+    </nav>
+
+    @if (selected != null)
+    {
+        var mine = byDoctor.TryGetValue(selected.Id, out var list) ? list : new List<DoctorSchedule>();
+        var weekly = mine.Where(s => s.IsActive).Sum(s => DisplayHelper.SlotCount(s.StartTime, s.EndTime, s.SlotDurationMinutes));
+
+        <div class="app-card mb-4">
+            <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <h2 class="section-title mb-0">@Icon.Get("calendar") @selected.Title @selected.User?.FullName · Haftalık program</h2>
+                <div class="d-flex flex-wrap gap-2">
+                    <span class="mini-stat">@mine.Select(s => s.DayOfWeek).Distinct().Count() çalışma günü</span>
+                    <span class="mini-stat">Haftada @weekly randevu saati</span>
+                    @if (!selected.IsActive)
+                    {
+                        <span class="mini-stat warn">Doktor pasif: randevu verilmez</span>
+                    }
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="week-board">
+                    @foreach (var day in DisplayHelper.WeekDays())
+                    {
+                        var shifts = mine.Where(s => s.DayOfWeek == day).OrderBy(s => s.StartTime).ToList();
+                        <div class="day-col @(shifts.Any() ? "" : "off")">
+                            <div class="day-name">@DisplayHelper.DayName(day)</div>
+                            @foreach (var s in shifts)
+                            {
+                                var count = DisplayHelper.SlotCount(s.StartTime, s.EndTime, s.SlotDurationMinutes);
+                                <div class="shift @(s.IsActive ? "" : "inactive") @(Model.Form.Id == s.Id ? "editing" : "")">
+                                    <div class="hours">@DisplayHelper.FormatTime(s.StartTime) – @DisplayHelper.FormatTime(s.EndTime)</div>
+                                    <div class="meta">@s.SlotDurationMinutes dk · @count randevu@(s.IsActive ? "" : " · Pasif")</div>
+                                    <div class="acts">
+                                        <a asp-action="Schedules" asp-route-editId="@s.Id" asp-route-doctorId="@selected.Id" asp-fragment="scheduleForm">Düzenle</a>
+                                        <form asp-action="DeleteSchedule" method="post"
+                                              data-confirm="@DisplayHelper.DayName(s.DayOfWeek) günü @DisplayHelper.FormatTime(s.StartTime)-@DisplayHelper.FormatTime(s.EndTime) çalışma saatini silmek istediğinize emin misiniz?">
+                                            <input type="hidden" name="id" value="@s.Id" />
+                                            <input type="hidden" name="filterDoctorId" value="@selected.Id" />
+                                            <button type="submit">Sil</button>
+                                        </form>
+                                    </div>
+                                </div>
+                            }
+                            @if (!shifts.Any())
+                            {
+                                <div class="off-text">Çalışmıyor</div>
+                            }
+                            <a class="add-shift" asp-action="Schedules" asp-route-doctorId="@selected.Id" asp-route-day="@day" asp-fragment="scheduleForm">@Icon.Get("plus") Ekle</a>
+                        </div>
+                    }
+                </div>
+                <p class="small text-muted mt-3 mb-0">@Icon.Get("info") Aynı güne öğle arası gibi birden fazla aralık eklenebilir (ör. 09:00–12:00 ve 13:00–17:00). Saat silmek, daha önce alınmış randevuları iptal etmez.</p>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="app-card mb-4">
+            <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <h2 class="section-title mb-0">@Icon.Get("list") Tüm doktorların haftalık özeti</h2>
+                <span class="small text-muted">Düzenlemek için bir doktorun satırına tıklayın.</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 matrix">
+                    <thead class="table-head">
+                        <tr>
+                            <th>Doktor</th>
+                            @foreach (var day in DisplayHelper.WeekDays())
+                            {
+                                <th>@DisplayHelper.DayShort(day)</th>
+                            }
+                            <th class="text-end">İşlem</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var d in Model.Doctors)
+                        {
+                            var mine = byDoctor.TryGetValue(d.Id, out var list) ? list : new List<DoctorSchedule>();
+                            <tr>
+                                <td>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <span class="row-avatar">@DisplayHelper.Initials(d.User?.FullName)</span>
+                                        <div>
+                                            <div class="fw-semibold">@d.Title @d.User?.FullName</div>
+                                            <div class="small text-muted">@d.Clinic?.ClinicName</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                @foreach (var day in DisplayHelper.WeekDays())
+                                {
+                                    var shifts = mine.Where(s => s.DayOfWeek == day && s.IsActive).OrderBy(s => s.StartTime).ToList();
+                                    <td>
+                                        @if (shifts.Any())
+                                        {
+                                            @foreach (var s in shifts)
+                                            {
+                                                <div><span class="cell-on">@DisplayHelper.FormatTime(s.StartTime)–@DisplayHelper.FormatTime(s.EndTime)</span></div>
+                                            }
+                                        }
+                                        else
+                                        {
+                                            <span class="cell-off" aria-label="Çalışmıyor">—</span>
+                                        }
+                                    </td>
+                                }
+                                <td class="text-end">
+                                    @if (!mine.Any())
+                                    {
+                                        <span class="mini-stat warn me-1">Saat tanımlı değil</span>
+                                    }
+                                    <a asp-action="Schedules" asp-route-doctorId="@d.Id" class="btn btn-sm btn-outline-primary text-nowrap">Programı aç</a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+
+    @* Ekle / düzenle formu ve canlı önizleme *@
+    <div class="row g-3" id="scheduleForm">
+        <div class="col-12 col-lg-7">
+            <div class="app-card side-form @(isEdit ? "editing" : "")">
+                <div class="card-header"><h2 class="section-title mb-0">@Icon.Get(isEdit ? "settings" : "plus") @(isEdit ? "Çalışma saatini düzenle" : "Yeni çalışma saati ekle")</h2></div>
+                <div class="card-body">
+                    <form asp-action="SaveSchedule" method="post" novalidate>
+                        <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+                        <input type="hidden" asp-for="Form.Id" />
+                        <input type="hidden" name="filterDoctorId" value="@Model.FilterDoctorId" />
+
+                        <div class="row g-3">
+                            <div class="col-12 col-md-7">
+                                <label asp-for="Form.DoctorId" class="form-label"></label> <span class="text-danger" aria-hidden="true">*</span>
+                                <select asp-for="Form.DoctorId" class="form-select">
+                                    <option value="0">Doktor seçiniz</option>
+                                    @foreach (var d in Model.Doctors)
+                                    {
+                                        <option value="@d.Id">@d.Title @d.User?.FullName - @d.Clinic?.ClinicName</option>
+                                    }
+                                </select>
+                                <span asp-validation-for="Form.DoctorId" class="text-danger small"></span>
+                            </div>
+                            <div class="col-12 col-md-5">
+                                <label asp-for="Form.DayOfWeek" class="form-label"></label> <span class="text-danger" aria-hidden="true">*</span>
+                                <select asp-for="Form.DayOfWeek" class="form-select">
+                                    @foreach (var day in DisplayHelper.WeekDays())
+                                    {
+                                        <option value="@day">@DisplayHelper.DayName(day)</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-6 col-md-4">
+                                <label asp-for="Form.StartTime" class="form-label"></label> <span class="text-danger" aria-hidden="true">*</span>
+                                <input asp-for="Form.StartTime" type="time" asp-format="{0:hh\:mm}" class="form-control" />
+                                <span asp-validation-for="Form.StartTime" class="text-danger small"></span>
+                            </div>
+                            <div class="col-6 col-md-4">
+                                <label asp-for="Form.EndTime" class="form-label"></label> <span class="text-danger" aria-hidden="true">*</span>
+                                <input asp-for="Form.EndTime" type="time" asp-format="{0:hh\:mm}" class="form-control" />
+                                <span asp-validation-for="Form.EndTime" class="text-danger small"></span>
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <label asp-for="Form.SlotDurationMinutes" class="form-label"></label> <span class="text-danger" aria-hidden="true">*</span>
+                                <select asp-for="Form.SlotDurationMinutes" class="form-select">
+                                    @foreach (var m in slotOptions)
+                                    {
+                                        <option value="@m">@m dakika</option>
+                                    }
+                                </select>
+                                <span asp-validation-for="Form.SlotDurationMinutes" class="text-danger small"></span>
+                            </div>
+                            <div class="col-12">
+                                <div class="slot-preview" data-slot-preview aria-live="polite">
+                                    <div class="sp-title">Hastaların göreceği saatler</div>
+                                    <div class="sp-chips"></div>
+                                </div>
+                            </div>
+                            <div class="col-12">
+                                <div class="form-check">
+                                    <input asp-for="Form.IsActive" class="form-check-input" />
+                                    <label asp-for="Form.IsActive" class="form-check-label">Aktif (bu güne randevu verilebilir)</label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="d-flex gap-2 mt-3">
+                            <button type="submit" class="btn btn-success">@Icon.Get("check") Kaydet</button>
+                            @if (isEdit)
+                            {
+                                <a asp-action="Schedules" asp-route-doctorId="@Model.FilterDoctorId" class="btn btn-outline-secondary">Vazgeç</a>
+                            }
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-lg-5">
+            <div class="help-card">
+                <h3>@Icon.Get("info") Bilmeniz gerekenler</h3>
+                <ul>
+                    <li>Bitiş saati başlangıçtan sonra olmalı ve aralık en az bir randevu süresi kadar olmalıdır.</li>
+                    <li>Aynı doktorun aynı gündeki aralıkları çakışamaz; sistem bunu engeller.</li>
+                    <li><strong>Pasif</strong> yapılan aralık silinmez ama hastalara gösterilmez (ör. izin dönemi).</li>
+                    <li>Silme veya değiştirme, önceden alınmış randevuları etkilemez.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

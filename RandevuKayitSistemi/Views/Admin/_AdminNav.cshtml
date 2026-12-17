@@ -1,0 +1,25 @@
+@{
+    // Yönetici sayfalarının ortak üst bandı: başlık, kısa açıklama ve sekmeler.
+    var current = ViewContext.RouteData.Values["action"]?.ToString();
+    string Css(string action) => string.Equals(current, action, StringComparison.OrdinalIgnoreCase) ? "active" : "";
+    var lead = ViewData["Lead"] as string;
+}
+
+<section class="panel-hero">
+    <div class="ph-row">
+        <div>
+            <div class="ph-eyebrow">@Icon.Get("settings") Yönetici Paneli</div>
+            <h1>@ViewData["Title"]</h1>
+            @if (!string.IsNullOrEmpty(lead))
+            {
+                <p class="ph-lead">@lead</p>
+            }
+        </div>
+    </div>
+    <nav class="ph-tabs" aria-label="Yönetim menüsü">
+        <a class="@Css("Clinics")" asp-controller="Admin" asp-action="Clinics" aria-current="@(Css("Clinics") != "" ? "page" : null)">@Icon.Get("clinic") Poliklinikler</a>
+        <a class="@Css("Doctors")" asp-controller="Admin" asp-action="Doctors" aria-current="@(Css("Doctors") != "" ? "page" : null)">@Icon.Get("users") Doktorlar</a>
+        <a class="@Css("Schedules")" asp-controller="Admin" asp-action="Schedules" aria-current="@(Css("Schedules") != "" ? "page" : null)">@Icon.Get("clock") Çalışma Saatleri</a>
+        <a class="@Css("Patients")" asp-controller="Admin" asp-action="Patients" aria-current="@(Css("Patients") != "" ? "page" : null)">@Icon.Get("user") Hastalar</a>
+    </nav>
+</section>
