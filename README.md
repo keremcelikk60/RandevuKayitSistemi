@@ -31,6 +31,31 @@ Hastane Randevu Kayıt Sistemi (.NET & MSSQL). Sivas Cumhuriyet Üniversitesi, B
 - Hasta: `/Patient/Dashboard`, `/Patient/CreateAppointment`, `/Patient/MyAppointments` (`?tab=upcoming`, `past`, `cancelled`)
 - Doktor: `/Doctor/Schedule?view=daily` (seçilen gün), `/Doctor/Schedule?view=weekly` (bugünden itibaren 7 gün), `/Doctor/Schedule?view=past` (geçmiş randevular)
 - Yönetici: `/Admin/Clinics`, `/Admin/Doctors`, `/Admin/Schedules`, `/Admin/Patients`
+- API: `/api/clinics`
+
+## API (JSON)
+Poliklinikler, sayfalardan ayrı olarak JSON veren bir REST API ile de yönetilebilir. API, site ile aynı veritabanını ve aynı giriş sistemini kullanır.
+
+| Metot | Adres | Ne yapar? | Kim kullanabilir? | Başarılı cevap |
+|---|---|---|---|---|
+| GET | `/api/clinics` | Poliklinikleri listeler (pasifleri yalnızca yönetici görür) | Herkes | 200 |
+| GET | `/api/clinics/{id}` | Tek bir polikliniği getirir | Herkes | 200 |
+| POST | `/api/clinics` | Yeni poliklinik ekler | Yönetici | 201 |
+| PUT | `/api/clinics/{id}` | Polikliniği günceller | Yönetici | 200 |
+| DELETE | `/api/clinics/{id}` | Polikliniği siler | Yönetici | 204 |
+
+POST ve PUT için gönderilecek örnek veri (`Content-Type: application/json`):
+
+```json
+{
+  "hospitalName": "Merkez Hastanesi",
+  "clinicName": "Ortopedi",
+  "description": "Kemik ve eklem hastalıkları",
+  "isActive": true
+}
+```
+
+Hata kodları: `400` bilgi eksik veya hatalı, `401` giriş yapılmamış, `403` yetki yok, `404` poliklinik bulunamadı, `409` iş kuralı engelledi (bağlı doktoru olan poliklinik silinemez, yaklaşan randevusu olan poliklinik pasif yapılamaz).
 
 ## Temel İş Kuralları
 - **Çift yönlü çakışma kontrolü:** Aynı doktor veya aynı hasta, aynı tarih ve saatte ikinci onaylı randevuyu alamaz. Kontrol hem backend kodunda hem de veritabanında `Status = 'Onaylandı'` filtreli iki benzersiz index (Filtered Unique Index) ile yapılır.
